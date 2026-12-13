@@ -1,4 +1,4 @@
-from tmdb_utils import get_tmdb_movie_details
+from tmdb_utils import get_tmdb_poster
 
 import ast
 import pickle
@@ -232,188 +232,80 @@ def get_genre_names(value):
 #             st.write(overview)
 #         else:
 #             st.write("**Overview:** Not available.")
-
 def display_movie_card(rank, item):
 
-    if isinstance(item, (list, tuple)) and len(item) >= 2:
-        title = str(item[0]).strip()
-        recommendation_rating = item[1]
+    # Extract movie title and recommendation score
+    if isinstance(item, tuple):
+        title, recommendation_score = item
     else:
-        title = str(item).strip()
-        recommendation_rating = None
+        title = item
+        recommendation_score = None
 
-    details = get_movie_metadata(title)
+    # Get movie metadata from CSV
+    metadata = get_movie_metadata(title)
 
-    # Convert metadata Series into a dictionary.
-    if details is not None:
-        details = details.to_dict()
+    st.markdown(f"### {rank}. {title}")
 
-    # ------------------------------------------------
-    # TMDB API FALLBACK
-    # ------------------------------------------------
+    if metadata is None:
+        st.warning("Movie details not found in metadata.")
+        return
 
-    if details is not None:
+    # Convert metadata to dictionary if it is a pandas Series
+    if isinstance(metadata, pd.Series):
+        metadata = metadata.to_dict()
 
-        poster_path = details.get("poster_path")
+    # Fetch poster using TMDB ID
+    tmdb_id = metadata.get("id")
+    poster_url = None
 
-        poster_missing = (
-            poster_path is None
-            or pd.isna(poster_path)
-            or str(poster_path).strip().lower()
-            in ("", "nan", "none", "null")
-        )
+    if tmdb_id is not None and pd.notna(tmdb_id):
+        poster_url = get_tmdb_poster(tmdb_id)
 
-        overview = details.get("overview")
+    # Create two columns for poster and movie information
+    col1, col2 = st.columns([1, 3])
 
-        overview_missing = (
-            overview is None
-            or pd.isna(overview)
-            or str(overview).strip().lower()
-            in ("", "nan", "none", "null")
-        )
-
-        # Fetch from TMDB only when local metadata is incomplete.
-        if poster_missing or overview_missing:
-
-            tmdb_id = details.get("id")
-
-            tmdb_details = get_tmdb_movie_details(tmdb_id)
-
-            if tmdb_details:
-
-                # Fill only missing information.
-                if poster_missing:
-                    details["poster_path"] = tmdb_details.get("poster")
-
-                if overview_missing:
-                    details["overview"] = tmdb_details.get("overview")
-
-                if not details.get("release_date"):
-                    details["release_date"] = tmdb_details.get(
-                        "release_date"
-                    )
-
-                if not details.get("vote_average"):
-                    details["vote_average"] = tmdb_details.get(
-                        "vote_average"
-                    )
-
-                if not get_genre_names(details.get("genres")):
-                    details["genres"] = tmdb_details.get("genres", [])
-
-    # ------------------------------------------------
-    # MOVIE CARD LAYOUT
-    # ------------------------------------------------
-
-    poster_col, details_col = st.columns(
-        [1, 4],
-        gap="large"
-    )
-
-    # ------------------------------------------------
-    # POSTER
-    # ------------------------------------------------
-
-    with poster_col:
-
-        poster_path = ""
-
-        if details is not None:
-
-            value = details.get("poster_path", "")
-
-            if value is not None and not pd.isna(value):
-                poster_path = str(value).strip()
-
-        if poster_path.lower() not in ("", "nan", "none", "null"):
-
-            if poster_path.startswith(("http://", "https://")):
-                poster_url = poster_path
-            else:
-                poster_url = (
-                    "https://image.tmdb.org/t/p/w500/"
-                    + poster_path.lstrip("/")
-                )
-
-            st.image(
-                poster_url,
-                use_container_width=True
-            )
-
+    with col1:
+        if poster_url:
+            st.image(poster_url, width=180)
         else:
-
             st.info("Poster unavailable")
 
-    # ------------------------------------------------
-    # MOVIE INFORMATION
-    # ------------------------------------------------
+    with col2:
 
-    with details_col:
+        # Release year from CSV
+        release_date = metadata.get("release_date")
 
-        st.markdown(f"### {rank}. {title.title()}")
+        if pd.notna(release_date) and str(release_date).strip():
+            release_year = str(release_date)[:4]
+            st.write(f"**Release Year:** {release_year}")
 
-        if details is None:
+        # TMDB rating from CSV
+        rating = metadata.get("vote_average")
 
-            st.caption(
-                "Additional movie information is unavailable."
+        if pd.notna(rating):
+            st.write(f"**TMDB Rating:** ⭐ {rating}/10")
+
+        # Recommendation score
+        if recommendation_score is not None:
+            st.write(
+                f"**Recommendation Score:** {recommendation_score:.4f}"
             )
 
-            return
-
-        release_date = str(
-            details.get("release_date", "")
-        ).strip()
-
-        release_year = (
-            release_date[:4]
-            if len(release_date) >= 4
-            and release_date.lower() != "nan"
-            else "Year unavailable"
-        )
-
-        tmdb_rating = details.get("vote_average", 0)
-
-        try:
-            tmdb_rating = float(tmdb_rating)
-        except (TypeError, ValueError):
-            tmdb_rating = 0.0
-
-        info_parts = [release_year]
-
-        if tmdb_rating > 0:
-            info_parts.append(
-                f"⭐ TMDB rating: {tmdb_rating:.1f}/10"
-            )
-
-        if recommendation_rating is not None:
-            info_parts.append(
-                f"Your system's score: {recommendation_rating}"
-            )
-
-        st.caption(" | ".join(info_parts))
-
-        # Genres
-        genres = get_genre_names(
-            details.get("genres", "")
-        )
+        # Genres from CSV
+        genres = get_genre_names(metadata.get("genres"))
 
         if genres:
-            st.write(
-                "**Genres:** " + " · ".join(genres)
-            )
+            st.write(f"**Genres:** {', '.join(genres)}")
 
-        # Overview
-        overview = str(
-            details.get("overview", "")
-        ).strip()
+        # Overview from CSV
+        overview = metadata.get("overview")
 
-        if overview.lower() not in ("", "nan", "none"):
-
-            st.write(overview)
-
+        if pd.notna(overview) and str(overview).strip():
+            st.write(f"**Overview:** {overview}")
         else:
+            st.write("**Overview:** Not available")
 
-            st.write("**Overview:** Not available.")
+    st.markdown("---")
 # ----------------------------------------------------
 # User interface
 # ----------------------------------------------------

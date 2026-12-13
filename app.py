@@ -255,24 +255,24 @@ def display_movie_card(rank, item):
         metadata = metadata.to_dict()
 
     # Fetch poster using TMDB ID
-tmdb_id = metadata.get("id")
+    tmdb_id = metadata.get("id")
 
-st.write("DEBUG - Movie:", title)
-st.write("DEBUG - TMDB ID:", repr(tmdb_id))
+    st.write("DEBUG - Movie:", title)
+    st.write("DEBUG - TMDB ID:", repr(tmdb_id))
 
-poster_url = None
+    poster_url = None
 
-if tmdb_id is not None and pd.notna(tmdb_id):
-    poster_url = get_tmdb_poster(tmdb_id)
-else:
-    st.error("TMDB ID is missing from CSV metadata.")
+    if tmdb_id is not None and pd.notna(tmdb_id):
+        poster_url = get_tmdb_poster(tmdb_id)
+    else:
+        st.error("TMDB ID is missing from CSV metadata.")
 
-st.write("DEBUG - Poster URL:", poster_url)
+    st.write("DEBUG - Poster URL:", poster_url)
 
-if poster_url:
-    st.image(poster_url, width=180)
-else:
-    st.warning("Poster unavailable")
+    if poster_url:
+        st.image(poster_url, width=180)
+    else:
+        st.warning("Poster unavailable")
 
     # Create two columns for poster and movie information
     col1, col2 = st.columns([1, 3])

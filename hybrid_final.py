@@ -142,13 +142,26 @@ def build_content_based():
 # 3. POPULARITY FALLBACK (for true cold start — no user, no seed movie)
 # -----------------------------------------------------------------------------
 def build_popularity_table():
-    """IMDB-style Bayesian weighted rating: WR = (v/(v+m))*R + (m/(v+m))*C"""
-    pop = pd.read_csv('movies_metadata.csv', low_memory=False)[['id', 'vote_average', 'vote_count']]
+
+    pop = pd.read_csv('movies_metadata.csv', low_memory=False)[
+        ['id', 'title', 'vote_average', 'vote_count']
+    ]
+
     pop = pop[pop['id'].apply(lambda x: str(x).isdigit())].copy()
+
     pop['id'] = pop['id'].astype(int)
+
     pop = pop.drop_duplicates(subset='id')
-    pop['vote_average'] = pd.to_numeric(pop['vote_average'], errors='coerce').fillna(0)
-    pop['vote_count'] = pd.to_numeric(pop['vote_count'], errors='coerce').fillna(0)
+
+    pop['title'] = pop['title'].fillna('Unknown Movie')
+
+    pop['vote_average'] = pd.to_numeric(
+        pop['vote_average'], errors='coerce'
+    ).fillna(0)
+
+    pop['vote_count'] = pd.to_numeric(
+        pop['vote_count'], errors='coerce'
+    ).fillna(0)
 
     C = pop['vote_average'].mean()
     m = pop['vote_count'].quantile(0.90)
@@ -157,7 +170,10 @@ def build_popularity_table():
         pop['vote_count'] / (pop['vote_count'] + m) * pop['vote_average']
         + m / (pop['vote_count'] + m) * C
     )
-    return pop.sort_values('weighted_rating', ascending=False).reset_index(drop=True)
+
+    return pop.sort_values(
+        'weighted_rating', ascending=False
+    ).reset_index(drop=True)
 
 
 # -----------------------------------------------------------------------------
@@ -413,10 +429,10 @@ def hybrid_recommend(movie_title, user_id, top_n,
     if seed_id is None and not is_known_user:
         _info("[INFO] No usable movie title or known user id — using popularity fallback.")
         top_pop = popularity_table.head(top_n)
-        results = [
-            (id_to_title.get(mid, f"id {mid}"), round(float(wr), 1))
-            for mid, wr in zip(top_pop['id'], top_pop['weighted_rating'])
-        ]
+             results = [
+                (title, round(float(wr), 1))
+                for title, wr in zip(top_pop['title'], top_pop['weighted_rating'])
+            ]
         num_ratings = 0
         return _finish("popularity", results)
 
@@ -441,8 +457,8 @@ def hybrid_recommend(movie_title, user_id, top_n,
             _info("[INFO] No CF candidates for this user — falling back to popularity.")
             top_pop = popularity_table.head(top_n)
             results = [
-                (id_to_title.get(mid, f"id {mid}"), round(float(wr), 1))
-                for mid, wr in zip(top_pop['id'], top_pop['weighted_rating'])
+                (title, round(float(wr), 1))
+                for title, wr in zip(top_pop['title'], top_pop['weighted_rating'])
             ]
             return _finish("popularity", results)
         ranked = sorted(collab_recs, key=lambda x: x[1], reverse=True)[:top_n]
@@ -460,10 +476,10 @@ def hybrid_recommend(movie_title, user_id, top_n,
     if not all_ids:
         _info("[INFO] No candidates from either engine — falling back to popularity.")
         top_pop = popularity_table.head(top_n)
-        results = [
-            (id_to_title.get(mid, f"id {mid}"), round(float(wr), 1))
-            for mid, wr in zip(top_pop['id'], top_pop['weighted_rating'])
-        ]
+           results = [
+                (title, round(float(wr), 1))
+                for title, wr in zip(top_pop['title'], top_pop['weighted_rating'])
+            ]
         return _finish("popularity", results)
 
     max_c = max(c_dict.values()) if c_dict else 1.0

@@ -20,6 +20,11 @@ data = load_model()
 st.write("Popularity table columns:", data["popularity_table"].columns.tolist())
 st.write("Popularity table sample:", data["popularity_table"].head())
 
+st.write("Movie ID 19404 (integer):", data["id_to_title"].get(19404))
+st.write("Movie ID 19404 (string):", data["id_to_title"].get("19404"))
+
+st.write("Mapping size:", len(data["id_to_title"]))
+
 # ----------------------------------------------------
 # UI
 # ----------------------------------------------------

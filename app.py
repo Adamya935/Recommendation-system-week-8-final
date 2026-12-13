@@ -109,35 +109,34 @@ def get_movie_metadata(title):
 #     return []
 def get_genre_names(value):
 
-if isinstance(value, list):
-    return [
-        item.get("name", "")
-        for item in value
-        if isinstance(item, dict) and item.get("name")
-    ]
-
-if value is None or pd.isna(value):
-    return []
-
-if not str(value).strip():
-    return []
-
-try:
-
-    parsed = ast.literal_eval(value)
-
-    if isinstance(parsed, list):
+    if isinstance(value, list):
         return [
             item.get("name", "")
-            for item in parsed
+            for item in value
             if isinstance(item, dict) and item.get("name")
         ]
 
-except (ValueError, SyntaxError, TypeError):
-    pass
+    if value is None or pd.isna(value):
+        return []
 
-return []
+    if not str(value).strip():
+        return []
 
+    try:
+
+        parsed = ast.literal_eval(value)
+
+        if isinstance(parsed, list):
+            return [
+                item.get("name", "")
+                for item in parsed
+                if isinstance(item, dict) and item.get("name")
+            ]
+
+    except (ValueError, SyntaxError, TypeError):
+        pass
+
+    return []
 
 # def display_movie_card(rank, item):
 #     """Display one recommendation with poster and movie information."""

@@ -1,220 +1,16 @@
-import ast
-import pickle
-import pandas as pd
-import streamlit as st
-
-from hybrid_final import hybrid_recommend, find_closest_titles
-
-
-# ----------------------------------------------------
-# Streamlit configuration
-# ----------------------------------------------------
-st.set_page_config(
-    page_title="Hybrid Movie Recommender",
-    page_icon="🎬",
-    layout="wide"
-)
-
-
-# ----------------------------------------------------
-# Load saved recommendation model and display metadata
-# ----------------------------------------------------
-@st.cache_resource
-def load_model():
-    with open("hybrid_recommender.pkl", "rb") as f:
-        return pickle.load(f)
-
-
-@st.cache_data
-def load_movie_metadata():
-    metadata = pd.read_csv("movie_display_metadata.csv", low_memory=False)
-
-    metadata["title_key"] = (
-        metadata["title"].fillna("").astype(str).str.strip().str.casefold()
-    )
-
-    # Keep the first row if the dataset contains duplicate movie titles.
-    metadata = metadata.drop_duplicates(subset=["title_key"], keep="first")
-
-    return metadata.set_index("title_key", drop=False)
-
-
-data = load_model()
-
-try:
-    movie_metadata = load_movie_metadata()
-except FileNotFoundError:
-    st.error(
-        "movie_display_metadata.csv was not found. "
-        "Make sure it is uploaded to the root directory of your GitHub repository."
-    )
-    st.stop()
-
-
-# ----------------------------------------------------
-# Helper functions for displaying metadata
-# ----------------------------------------------------
-def get_movie_metadata(title):
-    """Find display metadata using the recommended movie title."""
-    title_key = str(title).strip().casefold()
-
-    if title_key in movie_metadata.index:
-        return movie_metadata.loc[title_key]
-
-    # Fallback: search for a close title if exact matching fails.
-    matches = movie_metadata[
-        movie_metadata["title_key"].str.contains(
-            title_key.replace("(", r"\(").replace(")", r"\)"),
-            regex=False,
-            na=False
-        )
-    ]
-
-    if not matches.empty:
-        return matches.iloc[0]
-
-    return None
-
-
-def get_genre_names(value):
-    """Convert the dataset's genre field into readable genre names."""
-    if pd.isna(value) or not str(value).strip():
-        return []
-
-    try:
-        parsed = ast.literal_eval(value) if isinstance(value, str) else value
-        if isinstance(parsed, list):
-            return [
-                item.get("name", "")
-                for item in parsed
-                if isinstance(item, dict) and item.get("name")
-            ]
-    except (ValueError, SyntaxError, TypeError):
-        pass
-
-    return []
-
-
-def display_movie_card(rank, item):
-"""Display one recommendation with poster and movie information."""
-
-if isinstance(item, (list, tuple)) and len(item) >= 2:
-    title = str(item[0]).strip()
-    recommendation_rating = item[1]
-else:
-    title = str(item).strip()
-    recommendation_rating = None
-
-details = get_movie_metadata(title)
-
-st.markdown(
-    """
-    <div style="
-        border: 1px solid rgba(128,128,128,0.35);
-        border-radius: 12px;
-        padding: 14px;
-        margin: 8px 0 16px 0;
-    ">
-    """,
-    unsafe_allow_html=True
-)
-
-poster_col, details_col = st.columns([1, 4], gap="large")
-
-# Movie poster
-with poster_col:
-    poster_path = ""
-
-    if details is not None:
-        value = details.get("poster_path", "")
-        if value is not None:
-            poster_path = str(value).strip()
-
-    if poster_path.lower() not in ("", "nan", "none", "null"):
-        
-        if poster_path.startswith("http"):
-            poster_url = poster_path
-        else:
-            poster_url = (
-                "https://image.tmdb.org/t/p/w500/"
-                + poster_path.lstrip("/")
-            )
-
-        try:
-            st.image(
-                poster_url,
-                use_container_width=True
-            )
-        except Exception:
-            st.info("Poster unavailable")
-
-    else:
-        st.info("Poster unavailable")
-
-# Movie details
-with details_col:
-
-    st.markdown(f"### {rank}. {title.title()}")
-
-    if details is None:
-        st.caption(
-            "Additional movie information is not available "
-            "in the metadata file."
-        )
-
-    else:
-        release_date = str(
-            details.get("release_date", "")
-        ).strip()
-
-        release_year = (
-            release_date[:4]
-            if len(release_date) >= 4
-            and release_date.lower() != "nan"
-            else "Year unavailable"
-        )
-
-        tmdb_rating = details.get("vote_average", 0)
-
-        try:
-            tmdb_rating = float(tmdb_rating)
-        except (TypeError, ValueError):
-            tmdb_rating = 0.0
-
-        info_parts = [release_year]
-
-        if tmdb_rating > 0:
-            info_parts.append(
-                f"⭐ TMDB rating: {tmdb_rating:.1f}/10"
-            )
-
-        if recommendation_rating is not None:
-            info_parts.append(
-                f"Your system's score: {recommendation_rating}"
-            )
-
-        st.caption("  |  ".join(info_parts))
-
-        # Genres
-        genres = get_genre_names(
-            details.get("genres", "")
-        )
 
         if genres:
             st.write("**Genres:** " + " · ".join(genres))
 
         # Overview
-        overview = str(
-            details.get("overview", "")
-        ).strip()
+        overview = str(details.get("overview", "")).strip()
 
         if overview and overview.lower() not in ("nan", "none"):
             st.write(overview)
         else:
             st.write("**Overview:** Not available.")
 
-st.markdown("</div>", unsafe_allow_html=True)
-  
+
 # ----------------------------------------------------
 # User interface
 # ----------------------------------------------------
@@ -261,7 +57,7 @@ if st.button("🎯 Get Recommendations", type="primary"):
 
             if suggestions:
                 st.warning(
-                    f"Movie not found. Showing results using the closest match: "
+                    "Movie not found. Showing results using the closest match: "
                     f"**{suggestions[0].title()}**"
                 )
                 query = suggestions[0]

@@ -479,13 +479,15 @@ def hybrid_recommend(movie_title, user_id, top_n,
     collab_dict = {mid: max(0.0, min(1.0, (s - 1.0) / 4.0)) for mid, s in raw_collab.items()}
 
     all_ids = set(c_dict) | set(collab_dict)
-    if not all_ids:
+       if not all_ids:
         _info("[INFO] No candidates from either engine — falling back to popularity.")
         top_pop = popularity_table.head(top_n)
-           results = [
-                (title, round(float(wr), 1))
-                for title, wr in zip(top_pop['title'], top_pop['weighted_rating'])
-            ]
+
+        results = [
+            (title, round(float(wr), 1))
+            for title, wr in zip(top_pop['title'], top_pop['weighted_rating'])
+        ]
+
         return _finish("popularity", results)
 
     max_c = max(c_dict.values()) if c_dict else 1.0

@@ -425,24 +425,20 @@ def hybrid_recommend(movie_title, user_id, top_n,
         )
         return message, rec_type_label, results
 
-    # --- Regime A: fully cold (no usable movie AND no known user) ----------
-          # --- Regime A: fully cold (no usable movie AND no known user) ----------
+    # Regime A: fully cold
     if seed_id is None and not is_known_user:
         _info("[INFO] No usable movie title or known user id — using popularity fallback.")
         top_pop = popularity_table.head(top_n)
 
         results = [
             (title, round(float(wr), 1))
-            for title, wr in zip(
-                top_pop['title'],
-                top_pop['weighted_rating']
-            )
+            for title, wr in zip(top_pop['title'], top_pop['weighted_rating'])
         ]
 
         num_ratings = 0
         return _finish("popularity", results)
 
-    # --- Regime B / C: graduated alpha based on how much history exists ----
+    # Regime B / C: graduated alpha
     num_ratings = user_rating_counts.get(user_id, 0) if is_known_user else 0
     alpha = calculate_graduated_alpha(num_ratings)
 
@@ -452,33 +448,45 @@ def hybrid_recommend(movie_title, user_id, top_n,
         _info(f"[INFO] User unknown/new -> alpha = 0.00 (pure content, seeded from '{movie_title}')")
 
     collab_recs = (
-        recommend_user_based(user_id, user_rating_matrix, movie_columns, user_index,
-                              movieid_to_tmdbid, nbrs, user_means=user_means, top_n=top_n * 3)
+        recommend_user_based(
+            user_id, user_rating_matrix, movie_columns, user_index,
+            movieid_to_tmdbid, nbrs, user_means=user_means, top_n=top_n * 3
+        )
         if is_known_user else []
     )
 
-    # --- Pure CF pass-through -----------------------------------------------
+    # Pure CF pass-through
     if not content_recs:
         if not collab_recs:
             _info("[INFO] No CF candidates for this user — falling back to popularity.")
             top_pop = popularity_table.head(top_n)
+
             results = [
                 (title, round(float(wr), 1))
                 for title, wr in zip(top_pop['title'], top_pop['weighted_rating'])
             ]
+
             return _finish("popularity", results)
+
         ranked = sorted(collab_recs, key=lambda x: x[1], reverse=True)[:top_n]
+
         results = [
-            (id_to_title.get(mid, f"id {mid}"), round(float(max(1.0, min(5.0, rating))), 1))
+            (id_to_title.get(mid, f"id {mid}"),
+             round(float(max(1.0, min(5.0, rating))), 1))
             for mid, rating in ranked
         ]
+
         return _finish("collaborative", results)
 
     c_dict = dict(content_recs)
     raw_collab = dict(collab_recs)
-    collab_dict = {mid: max(0.0, min(1.0, (s - 1.0) / 4.0)) for mid, s in raw_collab.items()}
 
-       all_ids = set(c_dict) | set(collab_dict)
+    collab_dict = {
+        mid: max(0.0, min(1.0, (s - 1.0) / 4.0))
+        for mid, s in raw_collab.items()
+    }
+
+    all_ids = set(c_dict) | set(collab_dict)
 
     if not all_ids:
         _info("[INFO] No candidates from either engine — falling back to popularity.")
@@ -496,12 +504,14 @@ def hybrid_recommend(movie_title, user_id, top_n,
 
     u_mean = user_means.get(user_id, 3.5) if is_known_user else 3.5
     u_std = user_stds.get(user_id, 1.0) if is_known_user else 1.0
+
     if not u_std or pd.isna(u_std):
         u_std = 1.0
 
     use_calibrated_scale = is_known_user and num_ratings > 0
 
     merged = []
+
     for mid in all_ids:
         norm_c = (c_dict.get(mid, 0.0) / max_c) if max_c > 0 else 0.0
         norm_cf = (collab_dict.get(mid, 0.0) / max_cf) if max_cf > 0 else 0.0
@@ -520,10 +530,15 @@ def hybrid_recommend(movie_title, user_id, top_n,
         merged.append((id_to_title.get(mid, f"id {mid}"), stars))
 
     merged.sort(key=lambda x: x[1], reverse=True)
-    results = [(title, round(stars, 1)) for title, stars in merged[:top_n]]
-    rec_type = "hybrid" if is_known_user else "content"
-    return _finish(rec_type, results)
 
+    results = [
+        (title, round(stars, 1))
+        for title, stars in merged[:top_n]
+    ]
+
+    rec_type = "hybrid" if is_known_user else "content"
+
+    return _finish(rec_type, results)
 
 # -----------------------------------------------------------------------------
 # 8. INTERACTIVE TERMINAL APP

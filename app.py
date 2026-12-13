@@ -17,6 +17,8 @@ def load_model():
 
 
 data = load_model()
+st.write("Popularity table columns:", data["popularity_table"].columns.tolist())
+st.write("Popularity table sample:", data["popularity_table"].head())
 
 # ----------------------------------------------------
 # UI

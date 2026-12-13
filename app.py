@@ -25,6 +25,11 @@ st.write("Movie ID 19404 (string):", data["id_to_title"].get("19404"))
 
 st.write("Mapping size:", len(data["id_to_title"]))
 
+st.write("ID-to-title mapping:", list(data["id_to_title"].items())[:5])
+
+st.write("All titles:", data["all_titles"][:5])
+
+st.write("Position-to-ID mapping:", list(data["pos_to_id"].items())[:5])
 # ----------------------------------------------------
 # UI
 # ----------------------------------------------------

@@ -478,8 +478,9 @@ def hybrid_recommend(movie_title, user_id, top_n,
     raw_collab = dict(collab_recs)
     collab_dict = {mid: max(0.0, min(1.0, (s - 1.0) / 4.0)) for mid, s in raw_collab.items()}
 
-    all_ids = set(c_dict) | set(collab_dict)
-       if not all_ids:
+       all_ids = set(c_dict) | set(collab_dict)
+
+    if not all_ids:
         _info("[INFO] No candidates from either engine — falling back to popularity.")
         top_pop = popularity_table.head(top_n)
 

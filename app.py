@@ -255,7 +255,7 @@ def display_movie_card(rank, item):
         metadata = metadata.to_dict()
 
     # Fetch poster using TMDB ID
-   tmdb_id = metadata.get("id")
+tmdb_id = metadata.get("id")
 
 st.write("DEBUG - Movie:", title)
 st.write("DEBUG - TMDB ID:", repr(tmdb_id))

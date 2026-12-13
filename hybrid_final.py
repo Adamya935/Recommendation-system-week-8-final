@@ -414,7 +414,7 @@ def hybrid_recommend(movie_title, user_id, top_n,
         _info("[INFO] No usable movie title or known user id — using popularity fallback.")
         top_pop = popularity_table.head(top_n)
         results = [
-            (id_to_title.get(mid, f"id {mid}"), round(float(wr), 1))
+            (id_to_title.get(mid, f"id {mid}"), round(float(wr), 1), mid)
             for mid, wr in zip(top_pop['id'], top_pop['weighted_rating'])
         ]
         num_ratings = 0
@@ -441,13 +441,13 @@ def hybrid_recommend(movie_title, user_id, top_n,
             _info("[INFO] No CF candidates for this user — falling back to popularity.")
             top_pop = popularity_table.head(top_n)
             results = [
-                (id_to_title.get(mid, f"id {mid}"), round(float(wr), 1))
+                (id_to_title.get(mid, f"id {mid}"), round(float(wr), 1), mid)
                 for mid, wr in zip(top_pop['id'], top_pop['weighted_rating'])
             ]
             return _finish("popularity", results)
         ranked = sorted(collab_recs, key=lambda x: x[1], reverse=True)[:top_n]
         results = [
-            (id_to_title.get(mid, f"id {mid}"), round(float(max(1.0, min(5.0, rating))), 1))
+            (id_to_title.get(mid, f"id {mid}"), round(float(max(1.0, min(5.0, rating))), 1), mid)
             for mid, rating in ranked
         ]
         return _finish("collaborative", results)
@@ -461,7 +461,7 @@ def hybrid_recommend(movie_title, user_id, top_n,
         _info("[INFO] No candidates from either engine — falling back to popularity.")
         top_pop = popularity_table.head(top_n)
         results = [
-            (id_to_title.get(mid, f"id {mid}"), round(float(wr), 1))
+            (id_to_title.get(mid, f"id {mid}"), round(float(wr), 1), mid)
             for mid, wr in zip(top_pop['id'], top_pop['weighted_rating'])
         ]
         return _finish("popularity", results)
@@ -492,10 +492,10 @@ def hybrid_recommend(movie_title, user_id, top_n,
             stars = 3.5 + hybrid_score * 1.4
 
         stars = max(1.0, min(5.0, stars))
-        merged.append((id_to_title.get(mid, f"id {mid}"), stars))
+        merged.append((id_to_title.get(mid, f"id {mid}"), stars, mid))
 
     merged.sort(key=lambda x: x[1], reverse=True)
-    results = [(title, round(stars, 1)) for title, stars in merged[:top_n]]
+    results = [(title, round(stars, 1), mid) for title, stars, mid in merged[:top_n]]
     rec_type = "hybrid" if is_known_user else "content"
     return _finish(rec_type, results)
 
@@ -543,7 +543,7 @@ def run_interactive():
         print("\nRecommendations:")
         if not results:
             print(" (none found)")
-        for title, stars in results:
+        for title, stars, _tmdb_id in results:
             print(" -", title, f"(Est. \u2605 {stars})")
 
 

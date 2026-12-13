@@ -490,11 +490,14 @@ def hybrid_recommend(movie_title, user_id, top_n,
 
     if not all_ids:
         _info("[INFO] No candidates from either engine — falling back to popularity.")
-        top_pop = popularity_table.head(top_n)
+       top_pop = popularity_table.head(top_n)
 
         results = [
-            (title, round(float(wr), 1))
-            for title, wr in zip(top_pop['title'], top_pop['weighted_rating'])
+            (
+                id_to_title.get(int(mid), f"Unknown Movie ({mid})"),
+                round(float(wr), 1)
+            )
+            for mid, wr in zip(top_pop['id'], top_pop['weighted_rating'])
         ]
 
         return _finish("popularity", results)

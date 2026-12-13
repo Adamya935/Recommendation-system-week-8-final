@@ -1,7 +1,6 @@
 import requests
 import streamlit as st
 
-@st.cache_data(ttl=86400)
 def get_tmdb_poster(tmdb_id):
 
     try:
@@ -14,22 +13,30 @@ def get_tmdb_poster(tmdb_id):
             "accept": "application/json"
         }
 
-        response = requests.get(url, headers=headers, timeout=15)
+        response = requests.get(
+            url,
+            headers=headers,
+            timeout=15
+        )
+
+        st.write("TMDB STATUS:", response.status_code)
 
         if response.status_code != 200:
-            st.error(f"TMDB API Error: {response.status_code}")
+            st.error("TMDB API response:")
             st.code(response.text[:500])
             return None
 
         data = response.json()
+
         poster_path = data.get("poster_path")
 
-        if not poster_path:
-            st.warning(f"No poster found for TMDB ID: {tmdb_id}")
-            return None
+        st.write("TMDB POSTER PATH:", poster_path)
 
-        return f"https://image.tmdb.org/t/p/w500{poster_path}"
+        if poster_path:
+            return "https://image.tmdb.org/t/p/w500" + poster_path
+
+        return None
 
     except Exception as e:
-        st.error(f"TMDB Error: {str(e)}")
+        st.error(f"TMDB ERROR: {str(e)}")
         return None

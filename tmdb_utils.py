@@ -4,12 +4,17 @@ import streamlit as st
 TMDB_IMAGE_BASE = "https://image.tmdb.org/t/p/w500"
 
 
+@st.cache_data(show_spinner=False, ttl=60 * 60 * 24)
 def get_tmdb_poster(tmdb_id):
     """
     Fetch a movie's poster URL live from the TMDB API, given its TMDB id.
     Returns None if the token is missing, the request fails, or the
-    movie has no poster on TMDB. Used only as a fallback when the
-    poster_path isn't already present in movie_display_metadata.csv.
+    movie has no poster on TMDB — callers should fall back to a local
+    poster_path (if any) in that case.
+
+    Cached per tmdb_id for 24h so re-running a search, or re-displaying
+    the same recommendations across Streamlit reruns, doesn't re-hit the
+    TMDB API for movies it has already fetched.
     """
     try:
         token = st.secrets["TMDB_ACCESS_TOKEN"].strip()

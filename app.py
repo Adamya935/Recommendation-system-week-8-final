@@ -254,25 +254,24 @@ def display_movie_card(rank, item):
     if isinstance(metadata, pd.Series):
         metadata = metadata.to_dict()
 
-    # Fetch poster using TMDB ID
-    tmdb_id = metadata.get("id")
-
-    st.write("DEBUG - Movie:", title)
-    st.write("DEBUG - TMDB ID:", repr(tmdb_id))
-
+    # ------------------------------------------------
+    # Poster: prefer the poster_path already stored in the CSV
+    # (fast, no network call). Fall back to a live TMDB API call
+    # only when poster_path is missing, using the TMDB id ("id" column).
+    # ------------------------------------------------
     poster_url = None
+    poster_path = metadata.get("poster_path")
 
-    if tmdb_id is not None and pd.notna(tmdb_id):
-        poster_url = get_tmdb_poster(tmdb_id)
+    if poster_path is not None and pd.notna(poster_path) and str(poster_path).strip():
+        poster_path = str(poster_path).strip()
+        if poster_path.startswith("http://") or poster_path.startswith("https://"):
+            poster_url = poster_path
+        else:
+            poster_url = "https://image.tmdb.org/t/p/w500/" + poster_path.lstrip("/")
     else:
-        st.error("TMDB ID is missing from CSV metadata.")
-
-    st.write("DEBUG - Poster URL:", poster_url)
-
-    if poster_url:
-        st.image(poster_url, width=180)
-    else:
-        st.warning("Poster unavailable")
+        tmdb_id = metadata.get("id")
+        if tmdb_id is not None and pd.notna(tmdb_id):
+            poster_url = get_tmdb_poster(tmdb_id)
 
     # Create two columns for poster and movie information
     col1, col2 = st.columns([1, 3])

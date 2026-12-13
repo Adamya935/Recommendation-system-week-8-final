@@ -1,14 +1,23 @@
-import streamlit as st
+import ast
 import pickle
+import pandas as pd
+import streamlit as st
+
 from hybrid_final import hybrid_recommend, find_closest_titles
 
-# ----------------------------------------------------
-# Streamlit Config
-# ----------------------------------------------------
-st.set_page_config(page_title="Hybrid Movie Recommender", page_icon="🎬")
 
 # ----------------------------------------------------
-# Load Pickle
+# Streamlit configuration
+# ----------------------------------------------------
+st.set_page_config(
+    page_title="Hybrid Movie Recommender",
+    page_icon="🎬",
+    layout="wide"
+)
+
+
+# ----------------------------------------------------
+# Load saved recommendation model and display metadata
 # ----------------------------------------------------
 @st.cache_resource
 def load_model():
@@ -16,45 +25,207 @@ def load_model():
         return pickle.load(f)
 
 
+@st.cache_data
+def load_movie_metadata():
+    metadata = pd.read_csv("movie_display_metadata.csv", low_memory=False)
+
+    metadata["title_key"] = (
+        metadata["title"].fillna("").astype(str).str.strip().str.casefold()
+    )
+
+    # Keep the first row if the dataset contains duplicate movie titles.
+    metadata = metadata.drop_duplicates(subset=["title_key"], keep="first")
+
+    return metadata.set_index("title_key", drop=False)
+
+
 data = load_model()
 
+try:
+    movie_metadata = load_movie_metadata()
+except FileNotFoundError:
+    st.error(
+        "movie_display_metadata.csv was not found. "
+        "Make sure it is uploaded to the root directory of your GitHub repository."
+    )
+    st.stop()
+
+
 # ----------------------------------------------------
-# UI
+# Helper functions for displaying metadata
+# ----------------------------------------------------
+def get_movie_metadata(title):
+    """Find display metadata using the recommended movie title."""
+    title_key = str(title).strip().casefold()
+
+    if title_key in movie_metadata.index:
+        return movie_metadata.loc[title_key]
+
+    # Fallback: search for a close title if exact matching fails.
+    matches = movie_metadata[
+        movie_metadata["title_key"].str.contains(
+            title_key.replace("(", r"\(").replace(")", r"\)"),
+            regex=False,
+            na=False
+        )
+    ]
+
+    if not matches.empty:
+        return matches.iloc[0]
+
+    return None
+
+
+def get_genre_names(value):
+    """Convert the dataset's genre field into readable genre names."""
+    if pd.isna(value) or not str(value).strip():
+        return []
+
+    try:
+        parsed = ast.literal_eval(value) if isinstance(value, str) else value
+        if isinstance(parsed, list):
+            return [
+                item.get("name", "")
+                for item in parsed
+                if isinstance(item, dict) and item.get("name")
+            ]
+    except (ValueError, SyntaxError, TypeError):
+        pass
+
+    return []
+
+
+def display_movie_card(rank, item):
+    """Display one recommendation with poster and movie information."""
+    if isinstance(item, (list, tuple)) and len(item) >= 2:
+        title = str(item[0]).strip()
+        recommendation_rating = item[1]
+    else:
+        title = str(item).strip()
+        recommendation_rating = None
+
+    details = get_movie_metadata(title)
+
+    st.markdown(
+        """
+        <div style="
+            border: 1px solid rgba(128,128,128,0.35);
+            border-radius: 12px;
+            padding: 14px;
+            margin: 8px 0 16px 0;
+        ">
+        """,
+        unsafe_allow_html=True
+    )
+
+    poster_col, details_col = st.columns([1, 4], gap="large")
+
+    with poster_col:
+        poster_path = ""
+        if details is not None:
+            poster_path = str(details.get("poster_path", "")).strip()
+
+        if poster_path and poster_path.lower() not in ("nan", "none"):
+            poster_url = f"https://image.tmdb.org/t/p/w500{poster_path}"
+            st.image(poster_url, use_container_width=True)
+        else:
+            st.info("Poster unavailable")
+
+    with details_col:
+        st.markdown(f"### {rank}. {title.title()}")
+
+        if details is None:
+            st.caption("Additional movie information is not available in the metadata file.")
+        else:
+            release_date = str(details.get("release_date", "")).strip()
+            release_year = release_date[:4] if len(release_date) >= 4 else "Year unavailable"
+
+            tmdb_rating = details.get("vote_average", 0)
+            try:
+                tmdb_rating = float(tmdb_rating)
+            except (TypeError, ValueError):
+                tmdb_rating = 0.0
+
+            info_parts = [release_year]
+            if tmdb_rating > 0:
+                info_parts.append(f"⭐ TMDB rating: {tmdb_rating:.1f}/10")
+
+            if recommendation_rating is not None:
+                info_parts.append(f"Your system's score: {recommendation_rating}")
+
+            st.caption("  |  ".join(info_parts))
+
+            genres = get_genre_names(details.get("genres", ""))
+            if genres:
+                st.write("**Genres:** " + " · ".join(genres))
+
+            overview = str(details.get("overview", "")).strip()
+            if overview and overview.lower() not in ("nan", "none"):
+                st.write(overview)
+            else:
+                st.write("**Overview:** Not available.")
+
+    st.markdown("</div>", unsafe_allow_html=True)
+
+
+# ----------------------------------------------------
+# User interface
 # ----------------------------------------------------
 st.title("🎬 Hybrid Movie Recommendation System")
-st.write("Content-Based + Collaborative + Hybrid Recommendations")
+st.write(
+    "Discover movies using Content-Based Filtering, "
+    "Collaborative Filtering, and Hybrid Recommendations."
+)
 
-movie_title = st.text_input("Enter Movie Title", "")
-user_id_input = st.text_input("Enter User ID ", "")
-top_n = st.slider("Number of Recommendations", 5, 20, 10)
+with st.container():
+    input_col, user_col, count_col = st.columns([2, 1, 1])
+
+    with input_col:
+        movie_title = st.text_input(
+            "Enter a movie title",
+            placeholder="e.g. Toy Story"
+        )
+
+    with user_col:
+        user_id_input = st.text_input(
+            "Enter User ID",
+            placeholder="Optional"
+        )
+
+    with count_col:
+        top_n = st.slider("Number of recommendations", 5, 20, 10)
+
 
 # ----------------------------------------------------
-# Recommend Button
+# Recommendation button
 # ----------------------------------------------------
-if st.button("Recommend"):
+if st.button("🎯 Get Recommendations", type="primary"):
+    user_id = (
+        int(user_id_input)
+        if user_id_input.strip().isdigit()
+        else None
+    )
 
-    # User ID conversion
-    user_id = int(user_id_input) if user_id_input.strip().isdigit() else None
-
-    # Movie title validation
     query = movie_title.strip().lower()
+
     if query:
         if query not in data["title_to_pos"]:
             suggestions = find_closest_titles(query, data["all_titles"])
+
             if suggestions:
-                st.warning("Movie not found. Using closest match:")
-                st.write(f"**{suggestions[0].title()}**")
+                st.warning(
+                    f"Movie not found. Showing results using the closest match: "
+                    f"**{suggestions[0].title()}**"
+                )
                 query = suggestions[0]
             else:
-                st.error("Movie title not found in dataset.")
+                st.error("Movie title not found in the dataset.")
                 st.stop()
     else:
         query = None
 
-    # ------------------------------------------------
-    # Call Hybrid Recommender
-    # ------------------------------------------------
-    output = hybrid_recommend(
+    # Keep the existing hybrid recommendation call and algorithm unchanged.
+    results = hybrid_recommend(
         movie_title=query,
         user_id=user_id,
         top_n=top_n,
@@ -74,51 +245,12 @@ if st.button("Recommend"):
         popularity_table=data["popularity_table"],
     )
 
-    # ------------------------------------------------
-    # Handle different return formats safely
-    # ------------------------------------------------
-    message = None
-    results = output
+    st.divider()
 
-    if isinstance(output, tuple) and len(output) == 2:
-        message, results = output
-
-    if message:
-        st.info(message)
-
-    # ------------------------------------------------
-    # Display Recommendations
-    # ------------------------------------------------
     if results:
         st.subheader("🎬 Recommended Movies")
 
-        for i, item in enumerate(results, start=1):
-
-            # (title, rating)
-            if isinstance(item, (list, tuple)) and len(item) >= 2:
-                title = str(item[0]).title()
-                rating = item[1]
-                st.write(f"**{i}. {title}** — ⭐ {rating}")
-
-            # only title
-            else:
-                st.write(f"**{i}. {str(item).title()}**")
-
+        for rank, item in enumerate(results, start=1):
+            display_movie_card(rank, item)
     else:
         st.warning("No recommendations found.")
-
-# st.info(message)
-
-# st.subheader("Recommendations")
-
-# if not results:
-#     st.warning("No recommendations found.")
-# else:
-#     for i, (title, rating) in enumerate(results, start=1):
-#         st.write(f"**{i}. {title.title()}** — ⭐ {rating}")
-
-
-
-
-    # TO RUN THE FILE
-    # python -m streamlit run app.py

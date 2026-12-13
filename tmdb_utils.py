@@ -67,7 +67,7 @@ def get_tmdb_movie_details(tmdb_id):
         return None
 
     try:
-        access_token = st.secrets["TMDB_ACCESS_TOKEN"]
+        access_token = st.secrets["eyJhbGciOiJIUzI1NiJ9.eyJhdWQiOiJhYmQ0YzM2OGRmMWMxNzcyMmUxNThhM2M5YWRkYjM1YSIsIm5iZiI6MTc5NzE3MTE4Ni40MjgsInN1YiI6IjZiMWVhN2YyNTBiYWZkMzMwN2JhZTIwNCIsInNjb3BlcyI6WyJhcGlfcmVhZCJdLCJ2ZXJzaW9uIjoxfQ.5YDT777_2i10T1Oe93hXNryC6_gbbvkRviVUIHZHckM"]
 
         return fetch_tmdb_movie(
             int(tmdb_id),

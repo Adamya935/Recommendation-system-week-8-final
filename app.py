@@ -1,3 +1,5 @@
+from tmdb_utils import get_tmdb_movie_details
+
 import ast
 import pickle
 from pathlib import Path

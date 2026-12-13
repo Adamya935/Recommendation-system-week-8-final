@@ -426,13 +426,19 @@ def hybrid_recommend(movie_title, user_id, top_n,
         return message, rec_type_label, results
 
     # --- Regime A: fully cold (no usable movie AND no known user) ----------
-       if seed_id is None and not is_known_user:
+          # --- Regime A: fully cold (no usable movie AND no known user) ----------
+    if seed_id is None and not is_known_user:
         _info("[INFO] No usable movie title or known user id — using popularity fallback.")
         top_pop = popularity_table.head(top_n)
+
         results = [
             (title, round(float(wr), 1))
-            for title, wr in zip(top_pop['title'], top_pop['weighted_rating'])
+            for title, wr in zip(
+                top_pop['title'],
+                top_pop['weighted_rating']
+            )
         ]
+
         num_ratings = 0
         return _finish("popularity", results)
 

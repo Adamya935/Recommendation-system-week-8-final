@@ -1,10 +1,11 @@
 import requests
 import streamlit as st
 
+
 def get_tmdb_poster(tmdb_id):
 
     try:
-        token = st.secrets["eyJhbGciOiJIUzI1NiJ9.eyJhdWQiOiJhYmQ0YzM2OGRmMWMxNzcyMmUxNThhM2M5YWRkYjM1YSIsIm5iZiI6MTc5NzE3MTE4Ni40MjgsInN1YiI6IjZiMWVhN2YyNTBiYWZkMzMwN2JhZTIwNCIsInNjb3BlcyI6WyJhcGlfcmVhZCJdLCJ2ZXJzaW9uIjoxfQ.5YDT777_2i10T1Oe93hXNryC6_gbbvkRviVUIHZHckM"]
+        token = st.secrets["TMDB_ACCESS_TOKEN"]
 
         url = f"https://api.themoviedb.org/3/movie/{int(tmdb_id)}"
 
@@ -22,7 +23,7 @@ def get_tmdb_poster(tmdb_id):
         st.write("TMDB STATUS:", response.status_code)
 
         if response.status_code != 200:
-            st.error("TMDB API response:")
+            st.error("TMDB API Error")
             st.code(response.text[:500])
             return None
 
@@ -33,7 +34,7 @@ def get_tmdb_poster(tmdb_id):
         st.write("TMDB POSTER PATH:", poster_path)
 
         if poster_path:
-            return "https://image.tmdb.org/t/p/w500" + poster_path
+            return f"https://image.tmdb.org/t/p/w500{poster_path}"
 
         return None
 

@@ -95,7 +95,7 @@ def get_genre_names(value):
     return []
 
 
-    def display_movie_card(rank, item):
+  def display_movie_card(rank, item):
     """Display one recommendation with poster and movie information."""
 
     if isinstance(item, (list, tuple)) and len(item) >= 2:
@@ -214,6 +214,7 @@ def get_genre_names(value):
                 st.write("**Overview:** Not available.")
 
     st.markdown("</div>", unsafe_allow_html=True)
+      
 # ----------------------------------------------------
 # User interface
 # ----------------------------------------------------

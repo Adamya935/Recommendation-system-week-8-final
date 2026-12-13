@@ -5,7 +5,7 @@ import streamlit as st
 def get_tmdb_poster(tmdb_id):
 
     try:
-        token = st.secrets["eyJhbGciOiJIUzI1NiJ9.eyJhdWQiOiJhYmQ0YzM2OGRmMWMxNzcyMmUxNThhM2M5YWRkYjM1YSIsIm5iZiI6MTc5NzE3MTE4Ni40MjgsInN1YiI6IjZiMWVhN2YyNTBiYWZkMzMwN2JhZTIwNCIsInNjb3BlcyI6WyJhcGlfcmVhZCJdLCJ2ZXJzaW9uIjoxfQ.5YDT777_2i10T1Oe93hXNryC6_gbbvkRviVUIHZHckM"]
+        token = st.secrets["TMDB_ACCESS_TOKEN"]
 
         url = f"https://api.themoviedb.org/3/movie/{int(tmdb_id)}"
 
@@ -14,18 +14,22 @@ def get_tmdb_poster(tmdb_id):
             "accept": "application/json"
         }
 
-        response = requests.get(url, headers=headers, timeout=10)
-        response.raise_for_status()
+        response = requests.get(url, headers=headers, timeout=15)
+
+        if response.status_code != 200:
+            st.error(f"TMDB API Error: {response.status_code}")
+            st.code(response.text[:500])
+            return None
 
         data = response.json()
-
         poster_path = data.get("poster_path")
 
-        if poster_path:
-            return f"https://image.tmdb.org/t/p/w500{poster_path}"
+        if not poster_path:
+            st.warning(f"No poster found for TMDB ID: {tmdb_id}")
+            return None
 
-        return None
+        return f"https://image.tmdb.org/t/p/w500{poster_path}"
 
     except Exception as e:
-        print("TMDB poster error:", e)
+        st.error(f"TMDB Error: {str(e)}")
         return None

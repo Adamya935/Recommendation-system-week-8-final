@@ -57,11 +57,7 @@ if st.button("Recommend"):
     # Call Hybrid Recommender
     # ------------------------------------------------
 
-    st.write("Popularity columns:",
-         data["popularity_table"].columns.tolist())
-
-    st.write("Popularity data:",
-         data["popularity_table"].head())
+  
   
     output = hybrid_recommend(
         movie_title=query,

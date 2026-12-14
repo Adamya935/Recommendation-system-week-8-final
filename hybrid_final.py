@@ -143,7 +143,19 @@ def build_content_based():
 # -----------------------------------------------------------------------------
 def build_popularity_table():
     """IMDB-style Bayesian weighted rating: WR = (v/(v+m))*R + (m/(v+m))*C"""
-    pop = pd.read_csv('movies_metadata.csv', low_memory=False)[['id', 'vote_average', 'vote_count']]
+    pop = pd.read_csv('movies_metadata.csv', low_memory=False)
+
+    required = ['id', 'vote_average', 'vote_count']
+    missing = [c for c in required if c not in pop.columns]
+    if missing:
+        raise ValueError(
+            f"movies_metadata.csv is missing column(s) {missing}, needed to build "
+            "the popularity table. The CSV in this repo must include 'id', "
+            "'vote_average' and 'vote_count' — check that it hasn't been trimmed "
+            "down to a smaller column set after the pickle was last built."
+        )
+
+    pop = pop[required].copy()
     pop = pop[pop['id'].apply(lambda x: str(x).isdigit())].copy()
     pop['id'] = pop['id'].astype(int)
     pop = pop.drop_duplicates(subset='id')
@@ -158,6 +170,47 @@ def build_popularity_table():
         + m / (pop['vote_count'] + m) * C
     )
     return pop.sort_values('weighted_rating', ascending=False).reset_index(drop=True)
+
+
+# Column names this code has used for the popularity table's id / score columns
+# at one point or another. Loading a pickle built from an older version of
+# build_popularity_table() can mean the saved DataFrame uses different names
+# than the current code expects (that mismatch is what raised the KeyError) —
+# this resolves the right columns whichever version produced the table, and
+# fails loudly with a clear message instead of a bare pandas KeyError.
+_POPULARITY_ID_CANDIDATES = ['id', 'tmdb_id', 'tmdbId', 'movie_id', 'movieId']
+_POPULARITY_SCORE_CANDIDATES = ['weighted_rating', 'score', 'popularity', 'vote_average', 'rating']
+
+
+def _resolve_popularity_columns(popularity_table):
+    """Return (id_col, score_col) actually present in popularity_table."""
+    cols = list(popularity_table.columns)
+
+    id_col = next((c for c in _POPULARITY_ID_CANDIDATES if c in cols), None)
+    score_col = next((c for c in _POPULARITY_SCORE_CANDIDATES if c in cols), None)
+
+    if id_col is None or score_col is None:
+        raise KeyError(
+            "Could not find the expected id/score columns in popularity_table. "
+            f"Columns present: {cols}. Expected one of {_POPULARITY_ID_CANDIDATES} "
+            f"for the id and one of {_POPULARITY_SCORE_CANDIDATES} for the score. "
+            "This almost always means hybrid_recommender.pkl was built with an "
+            "older version of build_popularity_table() — rebuild the pickle with "
+            "the current hybrid_final.py and a full movies_metadata.csv "
+            "(id, vote_average, vote_count all present), then re-upload it."
+        )
+    return id_col, score_col
+
+
+def _popularity_results(popularity_table, id_to_title, top_n):
+    """Top-N (title, rounded score) pairs from the popularity table, regardless
+    of which column names that particular table happens to use."""
+    id_col, score_col = _resolve_popularity_columns(popularity_table)
+    top_pop = popularity_table.head(top_n)
+    return [
+        (id_to_title.get(mid, f"id {mid}"), round(float(score), 1))
+        for mid, score in zip(top_pop[id_col], top_pop[score_col])
+    ]
 
 
 # -----------------------------------------------------------------------------
@@ -412,38 +465,30 @@ def hybrid_recommend(movie_title, user_id, top_n,
     # --- Regime A: fully cold (no usable movie AND no known user) ----------
     if seed_id is None and not is_known_user:
         _info("[INFO] No usable movie title or known user id — using popularity fallback.")
-        top_pop = popularity_table.head(top_n)
-        results = [
-            (id_to_title.get(mid, f"id {mid}"), round(float(wr), 1))
-            for mid, wr in zip(top_pop['id'], top_pop['weighted_rating'])
-        ]
+        results = _popularity_results(popularity_table, id_to_title, top_n)
         num_ratings = 0
         return _finish("popularity", results)
 
     # --- Regime B / C: graduated alpha based on how much history exists ----
-num_ratings = user_rating_counts.get(user_id, 0) if is_known_user else 0
-alpha = calculate_graduated_alpha(num_ratings)
+    num_ratings = user_rating_counts.get(user_id, 0) if is_known_user else 0
+    alpha = calculate_graduated_alpha(num_ratings)
 
-if is_known_user:
-    _info(f"[INFO] User {user_id}: {num_ratings} ratings on record -> alpha = {alpha:.2f}")
-else:
-    _info(f"[INFO] User unknown/new -> alpha = 0.00 (pure content, seeded from '{movie_title}')")
+    if is_known_user:
+        _info(f"[INFO] User {user_id}: {num_ratings} ratings on record -> alpha = {alpha:.2f}")
+    else:
+        _info(f"[INFO] User unknown/new -> alpha = 0.00 (pure content, seeded from '{movie_title}')")
 
-collab_recs = (
-recommend_user_based(user_id, user_rating_matrix, movie_columns, user_index,
-              movieid_to_tmdbid, nbrs, user_means=user_means, top_n=top_n * 3)
-if is_known_user else []
-)
+    collab_recs = (
+        recommend_user_based(user_id, user_rating_matrix, movie_columns, user_index,
+                              movieid_to_tmdbid, nbrs, user_means=user_means, top_n=top_n * 3)
+        if is_known_user else []
+    )
 
     # --- Pure CF pass-through -----------------------------------------------
     if not content_recs:
         if not collab_recs:
             _info("[INFO] No CF candidates for this user — falling back to popularity.")
-            top_pop = popularity_table.head(top_n)
-            results = [
-                (id_to_title.get(mid, f"id {mid}"), round(float(wr), 1))
-                for mid, wr in zip(top_pop['id'], top_pop['weighted_rating'])
-            ]
+            results = _popularity_results(popularity_table, id_to_title, top_n)
             return _finish("popularity", results)
         ranked = sorted(collab_recs, key=lambda x: x[1], reverse=True)[:top_n]
         results = [
@@ -459,11 +504,7 @@ if is_known_user else []
     all_ids = set(c_dict) | set(collab_dict)
     if not all_ids:
         _info("[INFO] No candidates from either engine — falling back to popularity.")
-        top_pop = popularity_table.head(top_n)
-        results = [
-            (id_to_title.get(mid, f"id {mid}"), round(float(wr), 1))
-            for mid, wr in zip(top_pop['id'], top_pop['weighted_rating'])
-        ]
+        results = _popularity_results(popularity_table, id_to_title, top_n)
         return _finish("popularity", results)
 
     max_c = max(c_dict.values()) if c_dict else 1.0

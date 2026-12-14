@@ -421,19 +421,19 @@ def hybrid_recommend(movie_title, user_id, top_n,
         return _finish("popularity", results)
 
     # --- Regime B / C: graduated alpha based on how much history exists ----
-    num_ratings = user_rating_counts.get(user_id, 0) if is_known_user else 0
-    alpha = calculate_graduated_alpha(num_ratings)
+num_ratings = user_rating_counts.get(user_id, 0) if is_known_user else 0
+alpha = calculate_graduated_alpha(num_ratings)
 
-    if is_known_user:
-        _info(f"[INFO] User {user_id}: {num_ratings} ratings on record -> alpha = {alpha:.2f}")
-    else:
-        _info(f"[INFO] User unknown/new -> alpha = 0.00 (pure content, seeded from '{movie_title}')")
+if is_known_user:
+    _info(f"[INFO] User {user_id}: {num_ratings} ratings on record -> alpha = {alpha:.2f}")
+else:
+    _info(f"[INFO] User unknown/new -> alpha = 0.00 (pure content, seeded from '{movie_title}')")
 
-    collab_recs = (
-        recommend_user_based(user_id, user_rating_matrix, movie_columns, user_index,
-                              movieid_to_tmdbid, nbrs, user_means=user_means, top_n=top_n * 3)
-        if is_known_user else []
-    )
+collab_recs = (
+recommend_user_based(user_id, user_rating_matrix, movie_columns, user_index,
+              movieid_to_tmdbid, nbrs, user_means=user_means, top_n=top_n * 3)
+if is_known_user else []
+)
 
     # --- Pure CF pass-through -----------------------------------------------
     if not content_recs:

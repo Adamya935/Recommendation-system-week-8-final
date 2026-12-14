@@ -17,19 +17,19 @@ def load_model():
 
 
 data = load_model()
-st.write("Popularity table columns:", data["popularity_table"].columns.tolist())
-st.write("Popularity table sample:", data["popularity_table"].head())
+# st.write("Popularity table columns:", data["popularity_table"].columns.tolist())
+# st.write("Popularity table sample:", data["popularity_table"].head())
 
-st.write("Movie ID 19404 (integer):", data["id_to_title"].get(19404))
-st.write("Movie ID 19404 (string):", data["id_to_title"].get("19404"))
+# st.write("Movie ID 19404 (integer):", data["id_to_title"].get(19404))
+# st.write("Movie ID 19404 (string):", data["id_to_title"].get("19404"))
 
-st.write("Mapping size:", len(data["id_to_title"]))
+# st.write("Mapping size:", len(data["id_to_title"]))
 
-st.write("ID-to-title mapping:", list(data["id_to_title"].items())[:5])
+# st.write("ID-to-title mapping:", list(data["id_to_title"].items())[:5])
 
-st.write("All titles:", data["all_titles"][:5])
+# st.write("All titles:", data["all_titles"][:5])
 
-st.write("Position-to-ID mapping:", list(data["pos_to_id"].items())[:5])
+# st.write("Position-to-ID mapping:", list(data["pos_to_id"].items())[:5])
 # ----------------------------------------------------
 # UI
 # ----------------------------------------------------
